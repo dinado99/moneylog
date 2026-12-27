@@ -616,7 +616,7 @@ export function ImportScreen() {
           {error}
         </p>
       )}
-      <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] z-20 mx-auto max-w-md bg-gradient-to-t from-bg via-bg to-transparent px-4 pt-6 pb-3">
+      <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] z-20 mx-auto max-w-md lg:bottom-0 lg:left-60 lg:max-w-3xl lg:px-8 bg-gradient-to-t from-bg via-bg to-transparent px-4 pt-6 pb-3">
         <Button
           className="w-full"
           disabled={(!selected.length && !resetCount) || needCat > 0}

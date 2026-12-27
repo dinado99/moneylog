@@ -29,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-dvh">
-        <div className="pt-safe mx-auto min-h-dvh max-w-md">
+        <div className="pt-safe mx-auto min-h-dvh max-w-md lg:max-w-none">
           <AppShell>{children}</AppShell>
         </div>
       </body>

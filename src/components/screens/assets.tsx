@@ -153,7 +153,7 @@ export function AssetsScreen() {
             : `지금 환율로 ≈ ${formatNumber(fxWon)}원`}
         </p>
       )}
-      <div className="px-4 py-3">
+      <div className="px-4 py-3 lg:max-w-sm">
         <Segmented
           value={view}
           onChange={setView}
@@ -166,7 +166,7 @@ export function AssetsScreen() {
 
       {view === "list" ? (
         <>
-          <div className="space-y-3">
+          <div className="pc-cols space-y-3">
             {ordered.map(([cat, list]) => {
               const debt = list[0].kind === "부채";
               const sum = list.reduce((n, a) => n + a.balance, 0);

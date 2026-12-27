@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!mounted) return null;
   if (!conn) {
     return (
-      <div className="flex min-h-dvh flex-col justify-center py-10">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center py-10">
         <div className="px-6 pb-6">
           <p className="text-[26px] leading-snug font-bold">
             머니로그
@@ -49,7 +49,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
   return (
     <MonthProvider>
-      <main className="pb-28">{children}</main>
+      <main className="pb-28 lg:pb-16 lg:pl-60">
+        <div className="lg:mx-auto lg:max-w-5xl lg:px-4 lg:pt-6">{children}</div>
+      </main>
       <TabBar />
     </MonthProvider>
   );

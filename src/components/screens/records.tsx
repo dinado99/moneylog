@@ -105,142 +105,151 @@ export function RecordsScreen() {
         <LoadError />
       ) : (
         records && (
-          <>
-            <div className="mx-4 mb-3 grid grid-cols-3 rounded-3xl bg-surface py-4 text-center">
-              <div>
-                <p className="text-[12px] text-ink-3">수입</p>
-                <p className="num mt-1 text-[16px] font-bold text-income">
-                  {formatNumber(income)}
-                </p>
-              </div>
-              <div className="border-x border-line">
-                <p className="text-[12px] text-ink-3">지출</p>
-                <p className="num mt-1 text-[16px] font-bold">
-                  {formatNumber(expense)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[12px] text-ink-3">순수입</p>
-                <p
-                  className={`num mt-1 text-[16px] font-bold ${income - expense < 0 ? "text-danger" : ""}`}
-                >
-                  {formatNumber(income - expense)}
-                </p>
-              </div>
-            </div>
-            {groupsOfAccounts.length > 0 && (
-              <div className="mb-3 space-y-2">
-                <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4">
-                  <FilterChip
-                    active={!filter.category}
-                    onClick={() => setRecordFilter({})}
-                  >
-                    전체
-                  </FilterChip>
-                  {groupsOfAccounts.map((g) => (
-                    <FilterChip
-                      key={g.category}
-                      active={filter.category === g.category}
-                      onClick={() => setRecordFilter({ category: g.category })}
-                    >
-                      {g.category}
-                    </FilterChip>
-                  ))}
+          <div className="lg:grid lg:grid-cols-[320px_1fr] lg:items-start">
+            <aside className="lg:sticky lg:top-6">
+              <div className="mx-4 mb-3 grid grid-cols-3 rounded-3xl bg-surface py-4 text-center">
+                <div>
+                  <p className="text-[12px] text-ink-3">수입</p>
+                  <p className="num mt-1 text-[16px] font-bold text-income">
+                    {formatNumber(income)}
+                  </p>
                 </div>
-                {selectedGroup && selectedGroup.names.length > 1 && (
-                  <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4">
+                <div className="border-x border-line">
+                  <p className="text-[12px] text-ink-3">지출</p>
+                  <p className="num mt-1 text-[16px] font-bold">
+                    {formatNumber(expense)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[12px] text-ink-3">순수입</p>
+                  <p
+                    className={`num mt-1 text-[16px] font-bold ${income - expense < 0 ? "text-danger" : ""}`}
+                  >
+                    {formatNumber(income - expense)}
+                  </p>
+                </div>
+              </div>
+              {groupsOfAccounts.length > 0 && (
+                <div className="mb-3 space-y-2">
+                  <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 lg:flex-wrap lg:overflow-visible">
                     <FilterChip
-                      small
-                      active={!filter.account}
-                      onClick={() =>
-                        setRecordFilter({ category: selectedGroup.category })
-                      }
+                      active={!filter.category}
+                      onClick={() => setRecordFilter({})}
                     >
-                      전부
+                      전체
                     </FilterChip>
-                    {selectedGroup.names.map((n) => (
+                    {groupsOfAccounts.map((g) => (
                       <FilterChip
-                        key={n}
-                        small
-                        active={filter.account === n}
+                        key={g.category}
+                        active={filter.category === g.category}
                         onClick={() =>
-                          setRecordFilter({
-                            category: selectedGroup.category,
-                            account: n,
-                          })
+                          setRecordFilter({ category: g.category })
                         }
                       >
-                        {n}
+                        {g.category}
                       </FilterChip>
                     ))}
                   </div>
-                )}
-                {balance && (
-                  <p className="num px-5 text-right text-[13px] text-ink-3">
-                    {filter.account ?? filter.category} {Number(month.slice(5))}
-                    월 말 {balance.debt ? "갚을 돈" : "잔고"}{" "}
-                    <span
-                      className={`font-semibold ${balance.debt ? "text-danger" : "text-ink"}`}
-                    >
-                      {formatNumber(balance.total)}원
-                    </span>
-                  </p>
-                )}
-              </div>
-            )}
-            {groups.length === 0 ? (
-              <div className="py-14 text-center">
-                <p className="text-[15px] text-ink-3">
-                  {names
-                    ? "이 달 이 계좌 내역이 없어요"
-                    : "이 달 내역이 없어요"}
-                </p>
-                <Link
-                  href="/import"
-                  className="mt-3 inline-flex h-10 items-center rounded-full bg-accent-soft px-4 text-[14px] font-semibold text-accent"
-                >
-                  뱅크샐러드 내역 가져오기
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {groups.map(([date, items]) => {
-                  const spent = items
-                    .filter((r) => r.kind === "지출")
-                    .reduce((n, r) => n + r.amount, 0);
-                  return (
-                    <section
-                      key={date}
-                      className="mx-4 rounded-3xl bg-surface py-2"
-                    >
-                      <div className="flex items-center justify-between px-5 pt-2 pb-1 text-[13px] text-ink-3">
-                        <span className="font-medium text-ink-2">
-                          {formatDayHeader(date)}
-                        </span>
-                        {spent > 0 && (
-                          <span className="num">-{formatNumber(spent)}원</span>
-                        )}
-                      </div>
-                      {items.map((r) => (
-                        <RecordRow
-                          key={r.id}
-                          r={r}
-                          onClick={() => setEditing(r)}
-                        />
+                  {selectedGroup && selectedGroup.names.length > 1 && (
+                    <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 lg:flex-wrap lg:overflow-visible">
+                      <FilterChip
+                        small
+                        active={!filter.account}
+                        onClick={() =>
+                          setRecordFilter({ category: selectedGroup.category })
+                        }
+                      >
+                        전부
+                      </FilterChip>
+                      {selectedGroup.names.map((n) => (
+                        <FilterChip
+                          key={n}
+                          small
+                          active={filter.account === n}
+                          onClick={() =>
+                            setRecordFilter({
+                              category: selectedGroup.category,
+                              account: n,
+                            })
+                          }
+                        >
+                          {n}
+                        </FilterChip>
                       ))}
-                    </section>
-                  );
-                })}
-              </div>
-            )}
-          </>
+                    </div>
+                  )}
+                  {balance && (
+                    <p className="num px-5 text-right text-[13px] text-ink-3">
+                      {filter.account ?? filter.category}{" "}
+                      {Number(month.slice(5))}월 말{" "}
+                      {balance.debt ? "갚을 돈" : "잔고"}{" "}
+                      <span
+                        className={`font-semibold ${balance.debt ? "text-danger" : "text-ink"}`}
+                      >
+                        {formatNumber(balance.total)}원
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </aside>
+            <div>
+              {groups.length === 0 ? (
+                <div className="py-14 text-center">
+                  <p className="text-[15px] text-ink-3">
+                    {names
+                      ? "이 달 이 계좌 내역이 없어요"
+                      : "이 달 내역이 없어요"}
+                  </p>
+                  <Link
+                    href="/import"
+                    className="mt-3 inline-flex h-10 items-center rounded-full bg-accent-soft px-4 text-[14px] font-semibold text-accent"
+                  >
+                    뱅크샐러드 내역 가져오기
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {groups.map(([date, items]) => {
+                    const spent = items
+                      .filter((r) => r.kind === "지출")
+                      .reduce((n, r) => n + r.amount, 0);
+                    return (
+                      <section
+                        key={date}
+                        className="mx-4 rounded-3xl bg-surface py-2"
+                      >
+                        <div className="flex items-center justify-between px-5 pt-2 pb-1 text-[13px] text-ink-3">
+                          <span className="font-medium text-ink-2">
+                            {formatDayHeader(date)}
+                          </span>
+                          {spent > 0 && (
+                            <span className="num">
+                              -{formatNumber(spent)}원
+                            </span>
+                          )}
+                        </div>
+                        {items.map((r) => (
+                          <RecordRow
+                            key={r.id}
+                            r={r}
+                            onClick={() => setEditing(r)}
+                          />
+                        ))}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         )
       )}
 
       <button
         aria-label="입력"
         onClick={() => setEditing("new")}
-        className="fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-20 grid size-14 place-items-center rounded-full bg-ink text-surface shadow-lg shadow-black/15 active:scale-95"
+        className="fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+76px)] lg:right-10 lg:bottom-10 z-20 grid size-14 place-items-center rounded-full bg-ink text-surface shadow-lg shadow-black/15 active:scale-95"
       >
         <Plus size={26} />
       </button>

@@ -26,6 +26,7 @@ export function SettingsScreen() {
           </p>
         </Card>
       )}
+      <div className="pc-cols">
       <ConnectForm />
       <Card className="mt-3 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
@@ -62,6 +63,7 @@ export function SettingsScreen() {
           이 휴대폰에서 연결 끊기
         </button>
       </Card>
+      </div>
     </>
   );
 }

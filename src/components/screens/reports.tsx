@@ -38,7 +38,7 @@ export function ReportsScreen() {
         }
         right={<SyncBadge />}
       />
-      <div className="px-4 pb-3">
+      <div className="px-4 pb-3 lg:max-w-sm">
         <Segmented
           value={mode}
           onChange={setMode}
@@ -49,11 +49,13 @@ export function ReportsScreen() {
         />
       </div>
       {records && settings ? (
-        mode === "month" ? (
-          <MonthReport month={month} records={records} settings={settings} />
-        ) : (
-          <YearReport year={year} records={records} settings={settings} />
-        )
+        <div className="pc-cols">
+          {mode === "month" ? (
+            <MonthReport month={month} records={records} settings={settings} />
+          ) : (
+            <YearReport year={year} records={records} settings={settings} />
+          )}
+        </div>
       ) : null}
     </>
   );
