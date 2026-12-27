@@ -10,7 +10,7 @@ const settings = {
   fiscalMonth: 1,
   schedules: [],
   categories: [
-    { kind: "지출", name: "🍽️ 식비", subs: ["식자재구입비", "외식비", "회사 식사비", "배달식비", "간식비", "커피", "기타식비"].map((name) => ({ name, fixed: false })) },
+    { kind: "지출", name: "🍽️ 식비", subs: ["식자재구입비", "외식/배달비", "간식/카페", "외식비", "회사 식사비", "기타식비"].map((name) => ({ name, fixed: false })) },
     { kind: "지출", name: "💻 IT서비스이용료", subs: ["OTT구독료", "기타서비스이용료"].map((name) => ({ name, fixed: false })) },
     { kind: "수입", name: "💵 금융소득", subs: [{ name: "이자소득", fixed: true }] },
   ],
@@ -40,12 +40,12 @@ describe("뱅크샐러드 → 시트 분류·계좌", () => {
     const map = makeMapper(settings, [], []);
     const out = rows.map(map);
     expect(out.map((m) => [m.draft.kind, m.draft.category, m.draft.subcategory, m.draft.outAccount, m.draft.inAccount])).toEqual([
-      ["지출", "🍽️ 식비", "간식비", "삼성SFC카드", undefined],
-      ["지출", "🍽️ 식비", "외식비", "삼성SFC카드", undefined],
+      ["지출", "🍽️ 식비", "간식/카페", "삼성SFC카드", undefined],
+      ["지출", "🍽️ 식비", "외식/배달비", "삼성SFC카드", undefined],
       ["이동", undefined, undefined, undefined, "삼성SFC카드"],
-      ["지출", "🍽️ 식비", "커피", "현대카드", undefined],
+      ["지출", "🍽️ 식비", "간식/카페", "현대카드", undefined],
       ["이동", undefined, undefined, undefined, "카카오페이"],
-      ["지출", "💻 IT서비스이용료", "OTT구독료", "현대카드", undefined],
+      ["지출", "💻 IT서비스이용료", "기타서비스이용료", "현대카드", undefined],
     ]);
     // "우리 드림하이 통장"은 이름만으로는 우리은행인지 모름 → 확인 필요
     expect(out[2].needsAccount).toBe(true);
@@ -78,7 +78,12 @@ describe("시트 설정과 안 맞는 것 표시", () => {
   });
 
   it("다르면 짐작은 하되 무엇이 안 맞는지 남긴다", () => {
-    const m = one("2026-10-22\t12:00\t지출\t식비\t한식\t점심\t-9000\tKRW\t네이버 현대카드\t");
+    // 연결표의 소분류(외식/배달비)가 시트에 없으면 대분류만 짐작
+    const noSub = {
+      ...settings,
+      categories: settings.categories.map((c) => (c.name === "🍽️ 식비" ? { ...c, subs: c.subs.filter((x) => x.name !== "외식/배달비") } : c)),
+    };
+    const m = makeMapper(noSub, [], [])(parseTable(parseDelimited(H + "2026-10-22\t12:00\t지출\t식비\t한식\t점심\t-9000\tKRW\t네이버 현대카드\t"))!.rows[0]);
     expect(m.draft.category).toBe("🍽️ 식비");
     expect(m.mismatch).toEqual({ category: "분류 '식비 › 한식' 시트에 없음", account: "결제수단 '네이버 현대카드' 시트에 없음" });
   });
@@ -208,5 +213,92 @@ describe("뱅크샐러드 수입 분류 → 근로·금융·기타소득", () =>
     const m = makeMapper(s, [], [{ type: "분류", source: "더치페이", category: "🍽️ 식비", subcategory: "외식비" }])(r);
     expect(m.draft).toMatchObject({ kind: "지출", amount: -25000, category: "🍽️ 식비", subcategory: "외식비" });
     expect(m.how).toBe("규칙");
+  });
+});
+
+describe("뱅크샐러드 지출 분류 → 시트 지출 분류", () => {
+  const sub = (names: string[]) => names.map((name) => ({ name, fixed: false }));
+  const s = {
+    ...settings,
+    categories: [
+      { kind: "지출", name: "👗 의류비", subs: sub(["의복구입비", "세탁수선비"]) },
+      { kind: "지출", name: "🍽️ 식비", subs: sub(["식자재구입비", "외식/배달비", "간식/카페"]) },
+      { kind: "지출", name: "🚌 교통비", subs: sub(["대중교통", "택시비"]) },
+      { kind: "지출", name: "🏠 주거비", subs: sub(["생활비"]) },
+      { kind: "지출", name: "💈 이미용비", subs: sub(["이미용비", "화장품구입비", "피부관리비"]) },
+      { kind: "지출", name: "🛍️ 물품구입비", subs: sub(["생활용품구입비", "운동용품구입비", "기타물품구입비"]) },
+      { kind: "지출", name: "📞 통신비", subs: sub(["핸드폰요금"]) },
+      { kind: "지출", name: "💻 IT서비스이용료", subs: sub(["OTT구독료", "기타서비스이용료"]) },
+      { kind: "지출", name: "🎪 문화생활비", subs: sub(["도서구입비", "영화관람료", "여행경비", "취미생활"]) },
+      { kind: "지출", name: "🏥 의료건강비", subs: sub(["병원비", "약제비", "건강식품구입비", "기타건강비"]) },
+      { kind: "지출", name: "📚 자기계발비", subs: sub(["강의수강료", "운동시설이용료"]) },
+      { kind: "지출", name: "🍻 사회생활비", subs: sub(["모임비", "지인선물", "기타비용"]) },
+      { kind: "지출", name: "👪 가족 지출", subs: sub(["선물", "용돈"]) },
+      { kind: "지출", name: "💸 금융비용", subs: sub(["보험료", "이자비용", "연회비"]) },
+      { kind: "지출", name: "💵 기타비용", subs: sub(["잡손실", "지급수수료", "기부금"]) },
+      { kind: "지출", name: "💌 경조사비", subs: sub(["경사비", "조사비"]) },
+    ],
+  } as SheetSettings;
+  const head = "날짜\t시간\t타입\t대분류\t소분류\t내용\t금액\t화폐\t결제수단\t메모";
+  const cases: [string, string, string][] = [
+    ["식비", "외식/배달비", "🍽️ 식비 › 외식/배달비"],
+    ["식비", "식자재구입비", "🍽️ 식비 › 식자재구입비"],
+    ["카페/간식", "아이스크림/빙수", "🍽️ 식비 › 간식/카페"],
+    ["술/유흥", "이자카야", "🍽️ 식비 › 외식/배달비"],
+    ["생활", "마트", "🍽️ 식비 › 식자재구입비"],
+    ["생활", "편의점", "🍽️ 식비 › 간식/카페"],
+    ["생활", "생필품", "🛍️ 물품구입비 › 생활용품구입비"],
+    ["생활", "세탁", "👗 의류비 › 세탁수선비"],
+    ["생활", "목욕", "💈 이미용비 › 이미용비"],
+    ["생활", "생활서비스", "💵 기타비용 › 지급수수료"],
+    ["생활", "가구/가전", "🛍️ 물품구입비 › 기타물품구입비"],
+    ["온라인쇼핑", "인터넷쇼핑", "🛍️ 물품구입비 › 기타물품구입비"],
+    ["온라인쇼핑", "서비스구독", "💻 IT서비스이용료 › 기타서비스이용료"],
+    ["온라인쇼핑", "앱스토어", "💻 IT서비스이용료 › 기타서비스이용료"],
+    ["패션/쇼핑", "아울렛/몰", "👗 의류비 › 의복구입비"],
+    ["패션/쇼핑", "스포츠의류", "🛍️ 물품구입비 › 운동용품구입비"],
+    ["뷰티/미용", "화장품", "💈 이미용비 › 화장품구입비"],
+    ["뷰티/미용", "네일", "💈 이미용비 › 이미용비"],
+    ["뷰티/미용", "피부과", "💈 이미용비 › 피부관리비"],
+    ["교통", "택시", "🚌 교통비 › 택시비"],
+    ["교통", "철도", "🚌 교통비 › 대중교통"],
+    ["주거/통신", "휴대폰", "📞 통신비 › 핸드폰요금"],
+    ["주거/통신", "인터넷", "📞 통신비 › 핸드폰요금"],
+    ["주거/통신", "관리비", "🏠 주거비 › 생활비"],
+    ["의료/건강", "약국", "🏥 의료건강비 › 약제비"],
+    ["의료/건강", "피부과", "💈 이미용비 › 피부관리비"],
+    ["의료/건강", "안과", "🏥 의료건강비 › 병원비"],
+    ["금융", "보험", "💸 금융비용 › 보험료"],
+    ["금융", "이자/대출", "💸 금융비용 › 이자비용"],
+    ["금융", "카드", "💸 금융비용 › 연회비"],
+    ["금융", "세금/과태료", "💵 기타비용 › 지급수수료"],
+    ["문화/여가", "공연", "🎪 문화생활비 › 영화관람료"],
+    ["문화/여가", "도서", "🎪 문화생활비 › 도서구입비"],
+    ["문화/여가", "스포츠", "📚 자기계발비 › 운동시설이용료"],
+    ["문화/여가", "게임", "🎪 문화생활비 › 취미생활"],
+    ["여행/숙박", "항공권", "🎪 문화생활비 › 여행경비"],
+    ["교육/학습", "시험료", "📚 자기계발비 › 강의수강료"],
+    ["경조/선물", "축의금", "💌 경조사비 › 경사비"],
+    ["경조/선물", "부의금", "💌 경조사비 › 조사비"],
+    ["경조/선물", "기부/헌금", "💵 기타비용 › 기부금"],
+    ["경조/선물", "선물", "🍻 사회생활비 › 지인선물"],
+    ["경조/선물", "회비", "🍻 사회생활비 › 모임비"],
+  ];
+  const line = (c: string, sb: string) => `2026-12-01\t12:00\t지출\t${c}\t${sb}\t가게\t-10000\tKRW\t현대카드\t`;
+  const rows = parseTable(parseDelimited([head, ...cases.map(([c, sb]) => line(c, sb))].join("\n")))!.rows;
+  const map = makeMapper(s, [], []);
+
+  it.each(cases.map((c, i) => [...c, i] as const))("%s › %s → %s", (_c, _s, want, i) => {
+    const m = map(rows[i]);
+    expect([m.draft.category, m.draft.subcategory].filter(Boolean).join(" › ")).toBe(want);
+    expect(m.mismatch.category).toBeUndefined();
+  });
+
+  it("결제/충전은 넣되 빨간 줄, 자동차·반려동물은 비워 두고 직접 고르기", () => {
+    const [charge, car, pet] = parseTable(
+      parseDelimited([head, line("온라인쇼핑", "결제/충전"), line("자동차", "주유"), line("반려동물", "사료/간식")].join("\n")),
+    )!.rows.map(map);
+    expect([charge.draft.subcategory, !!charge.mismatch.category]).toEqual(["기타물품구입비", true]);
+    for (const m of [car, pet]) expect([m.draft.category, m.needsCategory]).toEqual([undefined, true]);
   });
 });
