@@ -259,8 +259,9 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* 상태 표시줄(시계·배터리) 아래로 조금 더 띄운다 */
 @utility pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: calc(env(safe-area-inset-top) + 0.75rem);
 }
 
 @utility no-scrollbar {

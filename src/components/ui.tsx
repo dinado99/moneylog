@@ -8,7 +8,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function PageHeader({ title, right }: { title?: ReactNode; right?: ReactNode }) {
   return (
-    <header className="flex h-14 items-center justify-between px-5">
+    <header className="flex h-14 items-center justify-between px-5 pb-1">
       <div className="text-[20px] font-bold">{title}</div>
       {right}
     </header>
