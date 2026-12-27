@@ -63,4 +63,6 @@ export interface SheetSettings {
   categories: Category[];
   accounts: Account[];
   schedules: Schedule[];
+  /** 분류표에서 구분마다 넣을 수 있는 대분류 수 (스크립트 6부터) */
+  categorySlots?: Partial<Record<Category["kind"], number>>;
 }

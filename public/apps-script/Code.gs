@@ -5,14 +5,14 @@
  *       › 배포 › 새 배포 › 유형: 웹 앱, 실행: 나, 액세스: 모든 사용자 › 배포 › 웹 앱 URL 복사
  *       › 머니로그 앱 설정에 URL과 같은 비밀번호 입력
  *
- * 이 스크립트가 쓰는 곳: '가계부 기록' B~I열(날짜~출금계좌), '가계부 설정' 계좌표 P~V열(뱅크샐러드 자산 현황으로
- * 바꾸거나 새 카드를 추가할 때만, O열 정렬 수식은 그대로), 'moneylog 규칙' 탭(없으면 만듦).
+ * 이 스크립트가 쓰는 곳: '가계부 기록' B~I열(날짜~출금계좌), '가계부 설정' 분류표 C~M열(앱에서 분류를 고칠 때만,
+ * B열 구분은 그대로), 계좌표 P~V열(O열 정렬 수식은 그대로), 'moneylog 규칙' 탭(없으면 만듦).
  * 다른 칸과 수식은 건드리지 않는다.
  *
  * 스크립트를 바꾼 뒤에는 배포 › 배포 관리 › 연필 › 버전: 새 버전 › 배포 (URL은 그대로)
  */
 
-const VERSION = 5;
+const VERSION = 6;
 
 const TOKEN = '여기에-비밀번호를-적어주세요';
 
@@ -43,6 +43,7 @@ function doPost(e) {
     if (req.action === 'replaceAccounts') return json(replaceAccounts(req.accounts || [], req.renames || []));
     if (req.action === 'addAccounts') return json(addAccounts(req.accounts || []));
     if (req.action === 'setMemo') return json(setMemo(str(req.name), str(req.memo)));
+    if (req.action === 'saveCategories') return json(saveCategories(str(req.kind), req.categories || [], req.renames || []));
     return json({ error: '알 수 없는 요청: ' + req.action });
   } catch (err) {
     return json({ error: String(err && err.message ? err.message : err) });
@@ -181,7 +182,11 @@ function readSettings() {
     categories: [],
     accounts: [],
     schedules: [],
+    categorySlots: {},
   };
+  categorySections(sheet).forEach(function (s) {
+    settings.categorySlots[s.kind] = s.slots;
+  });
 
   // 분류: B 구분, C 대분류(2행씩), 수입·지출 소분류는 E,G,I,K,M (왼쪽 칸이 고정 체크), 자산·부채 소분류는 D,F,H,J,L
   const grid = sheet.getRange(13, 2, Math.max(last - 12, 1), 12).getValues(); // B..M
@@ -397,4 +402,146 @@ function setMemo(name, memo) {
     }
   }
   throw new Error(name + ' 계좌를 찾지 못했어요');
+}
+
+// ── 분류 고치기 (앱 설정) ──
+
+const GRID_FIRST = 13; // 분류표 데이터 시작 행
+const GRID_LAST = 82; // 분류표 마지막 행
+const SUBS_PER_ROW = 5; // 대분류 하나가 2줄, 줄마다 소분류 5칸
+
+/** 분류표 B열에서 구분(자산·부채·수입·지출)마다 시작 행과 대분류 칸 수를 찾는다 */
+function categorySections(sheet) {
+  const b = sheet.getRange(GRID_FIRST, 2, GRID_LAST - GRID_FIRST + 1, 1).getValues();
+  const found = [];
+  b.forEach(function (r, i) {
+    const k = str(r[0]);
+    if (['자산', '부채', '수입', '지출'].indexOf(k) >= 0) found.push({ kind: k, first: GRID_FIRST + i });
+  });
+  return found.map(function (s, i) {
+    const last = i + 1 < found.length ? found[i + 1].first - 1 : GRID_LAST;
+    return { kind: s.kind, first: s.first, rows: last - s.first + 1, slots: Math.floor((last - s.first + 1) / 2) };
+  });
+}
+
+/**
+ * kind 구분의 대분류 목록을 categories [{name, subs:[{name, fixed}]}] 순서대로 다시 쓴다.
+ * renames [{from, to, sub}]: sub가 없으면 대분류 이름 from → to, 있으면 대분류 to 안의 소분류 sub.from → sub.to.
+ * 기록('가계부 기록')·규칙 탭·계좌표(자산·부채)의 이름도 같이 바꾼다.
+ */
+function saveCategories(kind, categories, renames) {
+  const sheet = sheetByPrefix('가계부 설정');
+  const sec = categorySections(sheet).find(function (s) {
+    return s.kind === kind;
+  });
+  if (!sec) throw new Error("'가계부 설정'에서 " + kind + ' 분류표를 찾지 못했어요');
+  if (categories.length > sec.slots) throw new Error(kind + ' 대분류는 ' + sec.slots + '개까지 넣을 수 있어요');
+  categories.forEach(function (c) {
+    if (!str(c.name)) throw new Error('대분류 이름이 비어 있어요');
+    if ((c.subs || []).length > SUBS_PER_ROW * 2) throw new Error(c.name + ': 소분류는 ' + SUBS_PER_ROW * 2 + '개까지예요');
+  });
+  const flow = kind === '수입' || kind === '지출';
+  const rows = sec.slots * 2;
+
+  // 쓸 칸만 열마다 읽고 고친다 (C 대분류, 소분류 칸, 수입·지출은 고정 체크 칸)
+  const nameCols = [];
+  for (let i = 0; i < SUBS_PER_ROW; i++) nameCols.push((flow ? 5 : 4) + i * 2); // E,G,I,K,M 또는 D,F,H,J,L
+  const colC = sheet.getRange(sec.first, 3, rows, 1);
+  const cVals = colC.getValues();
+  const nameRanges = nameCols.map(function (col) {
+    return sheet.getRange(sec.first, col, rows, 1);
+  });
+  const nameVals = nameRanges.map(function (r) {
+    return r.getValues();
+  });
+  const fixRanges = flow
+    ? nameCols.map(function (col) {
+        return sheet.getRange(sec.first, col - 1, rows, 1);
+      })
+    : [];
+  const fixVals = fixRanges.map(function (r) {
+    return r.getValues();
+  });
+
+  for (let slot = 0; slot < sec.slots; slot++) {
+    const c = categories[slot];
+    cVals[slot * 2][0] = c ? str(c.name) : '';
+    cVals[slot * 2 + 1][0] = '';
+    for (let j = 0; j < SUBS_PER_ROW * 2; j++) {
+      const row = slot * 2 + (j < SUBS_PER_ROW ? 0 : 1);
+      const k = j % SUBS_PER_ROW;
+      const sub = c && c.subs && c.subs[j];
+      nameVals[k][row][0] = sub ? str(sub.name) : '';
+      if (flow) {
+        const old = fixVals[k][row][0];
+        const on = !!(sub && sub.fixed);
+        // 체크박스 칸은 true/false, 원래 빈 칸이면 체크할 때만 true
+        fixVals[k][row][0] = typeof old === 'boolean' ? on : on ? true : '';
+      }
+    }
+  }
+  colC.setValues(cVals);
+  nameRanges.forEach(function (r, i) {
+    r.setValues(nameVals[i]);
+  });
+  fixRanges.forEach(function (r, i) {
+    r.setValues(fixVals[i]);
+  });
+
+  // 이름 바꾸기
+  const catMap = {};
+  const subMap = {};
+  renames.forEach(function (r) {
+    if (!str(r.from) || !str(r.to)) return;
+    if (r.sub) {
+      if (str(r.sub.from) && str(r.sub.to)) subMap[str(r.from) + '\u0000' + str(r.sub.from)] = str(r.sub.to);
+    } else catMap[str(r.from)] = str(r.to);
+  });
+  // 소분류 키는 바뀐 대분류 이름 기준으로도 찾을 수 있게
+  function rename(cat, sub) {
+    const to = catMap[cat] || cat;
+    const s = subMap[cat + '\u0000' + sub] || subMap[to + '\u0000' + sub] || sub;
+    return [to, s];
+  }
+  let changed = 0;
+  if (flow) {
+    const rec = recordRange();
+    const vals = rec.getValues();
+    vals.forEach(function (r) {
+      if (str(r[1]) !== kind || !str(r[2])) return;
+      const n = rename(str(r[2]), str(r[3]));
+      if (n[0] !== str(r[2]) || n[1] !== str(r[3])) {
+        r[2] = n[0];
+        r[3] = n[1];
+        changed++;
+      }
+    });
+    if (changed) rec.setValues(vals);
+    const rs = ruleSheet(false);
+    if (rs && rs.getLastRow() >= 2) {
+      const rr = rs.getRange(2, 1, rs.getLastRow() - 1, 4);
+      const rv = rr.getValues();
+      rv.forEach(function (r) {
+        if (str(r[0]) === '계좌') return;
+        const n = rename(str(r[2]), str(r[3]));
+        r[2] = n[0];
+        r[3] = n[1];
+      });
+      rr.setValues(rv);
+    }
+  } else {
+    const ar = sheet.getRange(ACCOUNT_FIRST, 16, ACCOUNT_LAST - ACCOUNT_FIRST + 1, 3); // P 구분, Q 대분류, R 소분류
+    const av = ar.getValues();
+    av.forEach(function (r) {
+      if (str(r[0]) !== kind) return;
+      const n = rename(str(r[1]), str(r[2]));
+      if (n[0] !== str(r[1]) || n[1] !== str(r[2])) {
+        r[1] = n[0];
+        r[2] = n[1];
+        changed++;
+      }
+    });
+    if (changed) ar.setValues(av);
+  }
+  return { ok: true, renamed: changed };
 }

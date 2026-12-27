@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { setConnection } from "@/lib/connection";
-import { formatNumber, splitEmoji } from "@/lib/format";
+import { ChevronRight } from "lucide-react";
+import { formatNumber } from "@/lib/format";
 import { useConnection } from "@/lib/connection";
 import type { Rule } from "@/lib/import/to-sheet";
 import { SCRIPT_VERSION } from "@/lib/sheet";
-import { clearCache, removeRule, useSheet } from "@/lib/store";
-import type { SheetSettings } from "@/lib/types";
+import { clearCache, removeRule, useData, useSheet } from "@/lib/store";
+import type { Category, SheetSettings } from "@/lib/types";
 import { ConnectForm } from "../connect-form";
+import { AccountEditor, CategoryEditor } from "../settings-editors";
 import { Card, PageHeader } from "../ui";
 
 export function SettingsScreen() {
@@ -20,7 +22,7 @@ export function SettingsScreen() {
         <Card className="mb-3 border border-accent/30 p-5">
           <p className="text-[15px] font-semibold text-accent">시트 스크립트를 업데이트해 주세요</p>
           <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-            가져오기 규칙·자산 현황 맞추기를 쓰려면 새 스크립트가 필요해요. 아래 &apos;스크립트 복사&apos; → Apps Script에 붙여넣고 비밀번호를 다시 적은 뒤 저장 → 배포 › 배포 관리 › 연필 › 버전: 새 버전 › 배포. URL은 그대로예요.
+            앱에서 분류·계좌를 고치려면 새 스크립트가 필요해요. 아래 &apos;스크립트 복사&apos; → Apps Script에 붙여넣고 비밀번호를 다시 적은 뒤 저장 → 배포 › 배포 관리 › 연필 › 버전: 새 버전 › 배포. URL은 그대로예요.
           </p>
         </Card>
       )}
@@ -65,56 +67,45 @@ export function SettingsScreen() {
 }
 
 function SheetData({ settings }: { settings: SheetSettings }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const sections = [
-    { key: "지출", title: "지출 분류", items: settings.categories.filter((c) => c.kind === "지출") },
-    { key: "수입", title: "수입 분류", items: settings.categories.filter((c) => c.kind === "수입") },
+  const { records } = useData();
+  const [open, setOpen] = useState<Category["kind"] | "acc" | null>(null);
+  const count = (k: Category["kind"]) => settings.categories.filter((c) => c.kind === k).length;
+  const rows: { key: Category["kind"] | "acc"; title: string; n: number }[] = [
+    { key: "지출", title: "지출 분류", n: count("지출") },
+    { key: "수입", title: "수입 분류", n: count("수입") },
+    { key: "acc", title: "계좌 · 자산", n: new Set(settings.accounts.map((a) => a.name)).size },
+    { key: "자산", title: "자산 분류", n: count("자산") },
+    { key: "부채", title: "부채 분류", n: count("부채") },
   ];
   return (
     <Card className="mt-3 overflow-hidden">
       <div className="px-5 pt-5 pb-2">
-        <p className="text-[16px] font-semibold">시트 &apos;가계부 설정&apos;</p>
+        <p className="text-[16px] font-semibold">분류 · 계좌</p>
         <p className="mt-1 text-[13px] text-ink-3">
-          시트에서 고치면 앱에도 반영돼요.{settings.startYear ? ` 시작 ${settings.startYear}년 · 회계기준월 ${settings.fiscalMonth}월` : ""}
+          여기서 고치면 시트 &apos;가계부 설정&apos;에 저장돼요. 이름을 바꾸면 예전 기록도 같이 바뀌어요.
+          {settings.startYear ? ` 시작 ${settings.startYear}년 · 회계기준월 ${settings.fiscalMonth}월` : ""}
         </p>
       </div>
-      {sections.map((s) => (
-        <div key={s.key} className="border-t border-line">
-          <button onClick={() => setOpen(open === s.key ? null : s.key)} className="flex h-13 w-full items-center justify-between px-5 text-[15px]">
-            {s.title} <span className="text-[13px] text-ink-3">{s.items.length}개</span>
-          </button>
-          {open === s.key && (
-            <div className="space-y-2 px-5 pb-4">
-              {s.items.map((c) => {
-                const { emoji, label } = splitEmoji(c.name);
-                return (
-                  <p key={c.name} className="text-[14px]">
-                    {emoji} {label}
-                    <span className="ml-1 text-[13px] text-ink-3">{c.subs.map((x) => x.name + (x.fixed ? "(고정)" : "")).join(", ")}</span>
-                  </p>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ))}
-      <div className="border-t border-line">
-        <button onClick={() => setOpen(open === "acc" ? null : "acc")} className="flex h-13 w-full items-center justify-between px-5 text-[15px]">
-          계좌 · 자산 <span className="text-[13px] text-ink-3">{new Set(settings.accounts.map((a) => a.name)).size}개</span>
+      {rows.map((r) => (
+        <button
+          key={r.key}
+          onClick={() => setOpen(r.key)}
+          className="flex h-13 w-full items-center justify-between border-t border-line px-5 text-[15px] active:bg-surface-2"
+        >
+          {r.title}
+          <span className="flex items-center gap-1 text-[13px] text-ink-3">
+            {r.n}개 <ChevronRight size={16} />
+          </span>
         </button>
-        {open === "acc" && (
-          <div className="space-y-1.5 px-5 pb-4">
-            {settings.accounts.map((a, i) => (
-              <p key={i} className="flex justify-between text-[14px]">
-                <span className="min-w-0 truncate">
-                  {a.name} <span className="text-[12px] text-ink-3">{[a.category, a.subcategory].filter(Boolean).join(" › ")}</span>
-                </span>
-                <span className="num shrink-0 text-ink-3">{formatNumber(a.start)}</span>
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
+      ))}
+      <AccountEditor open={open === "acc"} settings={settings} records={records ?? []} onClose={() => setOpen(null)} />
+      <CategoryEditor
+        open={!!open && open !== "acc"}
+        kind={open && open !== "acc" ? open : "지출"}
+        settings={settings}
+        records={records ?? []}
+        onClose={() => setOpen(null)}
+      />
     </Card>
   );
 }

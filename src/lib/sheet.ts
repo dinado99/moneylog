@@ -1,6 +1,6 @@
 import type { SheetRow } from "./record-key";
 import type { Rule } from "./import/to-sheet";
-import type { SheetSettings } from "./types";
+import type { Category, SheetSettings, Sub } from "./types";
 
 export type SheetOp = { op: "add"; row: SheetRow } | { op: "update"; match: string; row: SheetRow } | { op: "delete"; match: string };
 
@@ -36,7 +36,7 @@ async function call<T>(c: Connection, body: object): Promise<T> {
 }
 
 /** 이 앱이 기대하는 스크립트 버전. 낮으면 새로 복사해 붙여넣으라고 안내한다 */
-export const SCRIPT_VERSION = 5;
+export const SCRIPT_VERSION = 6;
 
 export async function pullSheet(c: Connection) {
   const d = await call<{ version?: number; records: SheetRow[]; settings: SheetSettings; rules?: Rule[] }>(c, { action: "pull" });
@@ -86,4 +86,22 @@ export async function adjustStart(c: Connection, items: { name: string; delta: n
 /** 계좌 메모 바꾸기 (외화 보유액 저장) */
 export async function setMemo(c: Connection, name: string, memo: string) {
   return call<{ ok: boolean }>(c, { action: "setMemo", name, memo }).catch(outdated);
+}
+
+export interface CategoryRename {
+  /** 원래 대분류 이름 */
+  from: string;
+  to: string;
+  /** 있으면 대분류 안의 소분류 이름 바꾸기 */
+  sub?: { from: string; to: string };
+}
+
+/** '가계부 설정' 분류표의 한 구분(지출 등)을 이 목록으로 다시 쓰고, 기록·규칙·계좌의 이름도 바꾼다 */
+export async function saveCategories(
+  c: Connection,
+  kind: Category["kind"],
+  categories: { name: string; subs: Sub[] }[],
+  renames: CategoryRename[],
+) {
+  return call<{ ok: boolean; renamed: number }>(c, { action: "saveCategories", kind, categories, renames }).catch(outdated);
 }

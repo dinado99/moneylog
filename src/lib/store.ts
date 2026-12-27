@@ -6,8 +6,8 @@ import { useConnection } from "./connection";
 import { keyOfRow, toSheetRow, fromSheetRow, type SheetRow } from "./record-key";
 import type { Rule } from "./import/to-sheet";
 import { compensations, type ResetPlan } from "./import/accounts-reset";
-import { addAccounts, adjustStart, setMemo, pullSheet, pushSheet, replaceAccounts, saveRules, type Connection, type SheetOp } from "./sheet";
-import type { Account, MoneyRecord, RecordDraft, SheetSettings } from "./types";
+import { addAccounts, adjustStart, saveCategories, setMemo, pullSheet, pushSheet, replaceAccounts, saveRules, type CategoryRename, type Connection, type SheetOp } from "./sheet";
+import type { Account, Category, MoneyRecord, RecordDraft, SheetSettings } from "./types";
 
 export interface SheetData {
   rows: SheetRow[];
@@ -179,5 +179,22 @@ export async function removeRule(c: Connection, rule: Pick<Rule, "type" | "sourc
 /** 계좌 메모 저장 (외화 보유액 등) */
 export async function saveMemo(c: Connection, name: string, memo: string) {
   await setMemo(c, name, memo);
+  await mutate([...KEY, c.url]);
+}
+
+/** 앱 설정에서 분류 목록 저장 */
+export async function saveCategoryList(
+  c: Connection,
+  kind: Category["kind"],
+  categories: Pick<Category, "name" | "subs">[],
+  renames: CategoryRename[],
+) {
+  await saveCategories(c, kind, categories, renames);
+  await mutate([...KEY, c.url]);
+}
+
+/** 앱 설정에서 계좌 목록 저장 (이름을 바꾸면 기록·규칙의 계좌 이름도 바뀐다) */
+export async function saveAccountList(c: Connection, accounts: NewAccountRow[], renames: { from: string; to: string }[]) {
+  await replaceAccounts(c, accounts, renames);
   await mutate([...KEY, c.url]);
 }
