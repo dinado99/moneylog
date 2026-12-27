@@ -52,16 +52,36 @@ const EXPENSE: [RegExp, RegExp | null, Target][] = [
   [/기부|반려/, null, ["기타비용"]],
 ];
 
+// 뱅크샐러드 수입 분류: 급여, 상여금, 사업수입, 아르바이트, 용돈, 금융수입, 보험금, 장학금, 부동산, 중고거래, SNS, 앱테크, (더치페이), 기타수입
 const INCOME: [RegExp, RegExp | null, Target][] = [
+  [/퇴직/, null, ["근로소득", "퇴직연금적립액"]],
+  [/연말정산/, null, ["근로소득", "연말정산환급금"]],
+  [/급여|월급|근로/, /퇴직/, ["근로소득", "퇴직연금적립액"]],
+  [/급여|월급|근로/, /연말정산/, ["근로소득", "연말정산환급금"]],
   [/급여|월급|근로/, null, ["근로소득", "급여"]],
-  [/상여|성과|보너스/, null, ["근로소득", "성과금"]],
-  [/금융|이자|투자/, /배당/, ["금융소득", "배당소득"]],
-  [/금융|이자|투자/, null, ["금융소득", "이자소득"]],
+  [/상여|성과|보너스|인센티브/, null, ["근로소득", "성과금"]],
+  [/아르바이트|알바/, null, ["기타소득", "잡이익"]],
+  [/사업|SNS|블로그|유튜브|애드/i, null, ["기타소득", "블로그 수입"]],
   [/용돈/, null, ["기타소득", "용돈"]],
-  [/환급/, null, ["기타소득", "카드사환급금"]],
+  [/금융|이자|배당|투자/, /배당/, ["금융소득", "배당소득"]],
+  [/금융|이자|배당|투자/, /캐시백|포인트|리워드/, ["금융소득", "캐시백"]],
+  [/배당/, null, ["금융소득", "배당소득"]],
+  [/금융|이자|투자/, null, ["금융소득", "이자소득"]],
+  [/앱테크|리워드|포인트|캐시백/, null, ["금융소득", "캐시백"]],
+  [/보험/, /해지|만기|환급/, ["기타소득", "해지환급금"]],
+  [/보험/, null, ["기타소득", "보험수익"]],
+  [/해지/, null, ["기타소득", "해지환급금"]],
+  [/장학|부동산|임대|중고/, null, ["기타소득", "잡이익"]],
+  [/.*/, /취소|환불/, ["기타소득", "결제 취소"]],
+  [/.*/, /환급/, ["기타소득", "카드사환급금"]],
   [/취소|환불/, null, ["기타소득", "결제 취소"]],
-  [/.*/, null, ["기타소득"]],
+  [/환급/, null, ["기타소득", "카드사환급금"]],
+  [/.*/, null, ["기타소득", "잡이익"]],
 ];
+
+/** 뱅크샐러드 수입 '더치페이'(엔빵으로 돌려받은 돈)는 수입이 아니라 지출을 줄이는 −지출로 넣는다 */
+const DUTCH = /더치|엔빵|n빵/i;
+
 
 // 뱅크샐러드 분류가 비어 있을 때 가맹점 이름으로 뱅크샐러드식 분류를 추측
 const MERCHANT: [RegExp, string, string?][] = [
@@ -199,7 +219,9 @@ export function makeMapper(
   }
 
   function map(row: BankRow): Mapped {
-    const kind = KIND[row.type];
+    // 더치페이: 무슨 지출을 나눈 건지 모르니 가맹점·분류 규칙만 쓰고, 나머지는 직접 고르게 둔다
+    const dutch = row.type === "income" && DUTCH.test(row.category ?? "");
+    const kind: Kind = dutch ? "지출" : KIND[row.type];
     const content = row.merchant === "(내용 없음)" ? "" : row.merchant;
     let how: Mapped["how"] = kind === "이동" ? "자동" : "미분류";
     let cat: { category: string; subcategory?: string } | null = null;
@@ -211,14 +233,14 @@ export function makeMapper(
         if (cat) how = "규칙";
       }
       // 뱅크샐러드 분류를 시트 분류 이름 그대로 맞춰 뒀으면 (대분류 같고, 소분류도 있으면 시트에 있는 것) 그대로
-      if (!cat && row.category) {
+      if (!cat && row.category && !dutch) {
         const exact = resolve(kind, row.category, row.subcategory);
         if (exact && (!row.subcategory || exact.subcategory)) {
           cat = exact;
           how = "그대로";
         }
       }
-      if (!cat) {
+      if (!cat && !dutch) {
         const prev = learned.get(`${kind}|${norm(content)}`);
         if (prev) {
           cat = validCategory(kind, prev.category, prev.subcategory);
@@ -238,20 +260,26 @@ export function makeMapper(
           if (cat) how = "규칙";
         }
       }
-      if (!cat && bsCat) {
+      if (!cat && bsCat && !dutch) {
         // 뱅크샐러드 분류 이름이 시트 분류와 같고 소분류도 맞으면 그대로, 아니면 기본표, 그래도 없으면 대분류만
         const direct = resolve(kind, bsCat, bsSub);
         if (direct && (!bsSub || direct.subcategory)) cat = direct;
+        // 수입은 정해 둔 연결표(맨 끝 '그 밖은 잡이익' 빼고)로 소분류까지 맞으면 맞는 걸로 (빨간 표시 없음)
+        let confirmed = false;
         if (!cat) {
-          for (const [main, sub, [label, s]] of kind === "수입" ? INCOME : EXPENSE) {
+          const table = kind === "수입" ? INCOME : EXPENSE;
+          for (const [i, [main, sub, [label, s]]] of table.entries()) {
             if (main.test(bsCat) && (!sub || sub.test(bsSub))) {
               cat = resolve(kind, label, s);
-              if (cat) break;
+              if (cat) {
+                confirmed = kind === "수입" && i < table.length - 1 && (!s || cat.subcategory === s);
+                break;
+              }
             }
           }
         }
         cat ??= direct;
-        if (cat) how = "자동";
+        if (cat) how = confirmed ? "규칙" : "자동";
       }
     }
 
@@ -261,19 +289,23 @@ export function makeMapper(
     const other = kind === "이동" ? account(content, false) : undefined;
     // 외화: 금액은 그 통화 금액 → 원화는 오늘 환율로 계산해 두고 확인 화면에서 실제 결제 원화로 고치게 한다
     const rate = row.currency ? rates?.[row.currency] : undefined;
+    // 더치페이로 받은 돈(+)은 지출에서 빼는 −금액
+    const sign = dutch ? -1 : 1;
     const draft: RecordDraft = {
       date: row.date,
       kind,
       category: cat?.category,
       subcategory: cat?.subcategory,
       content,
-      amount: row.currency ? (rate ? Math.round(row.amount * rate) : 0) : row.amount,
-      ...(row.currency ? { fx: { currency: row.currency, amount: row.amount } } : {}),
+      amount: sign * (row.currency ? (rate ? Math.round(row.amount * rate) : 0) : row.amount),
+      ...(row.currency ? { fx: { currency: row.currency, amount: sign * row.amount } } : {}),
       inAccount: kind === "수입" ? acc : kind === "이동" ? (row.incoming ? acc : other) : undefined,
       outAccount: kind === "수입" ? undefined : kind === "이동" ? (row.incoming ? other : acc) : acc,
     };
     const mismatch: Mapped["mismatch"] = {};
-    if (kind !== "이동" && how !== "그대로" && how !== "규칙") {
+    if (dutch && how !== "규칙") {
+      mismatch.category = "더치페이 → 지출에서 빼는 −금액으로 넣어요. 무슨 지출을 나눈 건지 대분류를 골라 주세요";
+    } else if (kind !== "이동" && how !== "그대로" && how !== "규칙") {
       mismatch.category = row.category ? `분류 '${[row.category, row.subcategory].filter(Boolean).join(" › ")}' 시트에 없음` : "뱅크샐러드 분류 없음";
     }
     if (row.method && !sureAccount(row.method)) mismatch.account = `결제수단 '${row.method}' 시트에 없음`;

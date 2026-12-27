@@ -147,3 +147,66 @@ describe("외화 가져오기", () => {
     expect(makeMapper(settings, [], [])(row).draft.amount).toBe(0);
   });
 });
+
+describe("뱅크샐러드 수입 분류 → 근로·금융·기타소득", () => {
+  const s = {
+    ...settings,
+    categories: [
+      { kind: "지출", name: "🍽️ 식비", subs: [{ name: "외식비", fixed: false }] },
+      { kind: "수입", name: "👷 근로소득", subs: ["급여", "성과금", "퇴직연금적립액", "연말정산환급금"].map((name) => ({ name, fixed: false })) },
+      { kind: "수입", name: "💵 금융소득", subs: ["이자소득", "배당소득", "캐시백"].map((name) => ({ name, fixed: false })) },
+      {
+        kind: "수입",
+        name: "💰 기타소득",
+        subs: ["해지환급금", "카드사환급금", "보험수익", "용돈", "잡이익", "결제 취소", "블로그 수입"].map((name) => ({ name, fixed: false })),
+      },
+    ],
+  } as SheetSettings;
+  const row = (cat: string, sub = "", amount = "100000") => `2026-12-01\t12:00\t수입\t${cat}\t${sub}\t입금\t${amount}\tKRW\t우리은행\t`;
+  const cases: [string, string, string][] = [
+    ["급여", "", "👷 근로소득 › 급여"],
+    ["상여금", "", "👷 근로소득 › 성과금"],
+    ["사업수입", "", "💰 기타소득 › 블로그 수입"],
+    ["아르바이트", "", "💰 기타소득 › 잡이익"],
+    ["용돈", "", "💰 기타소득 › 용돈"],
+    ["금융수입", "", "💵 금융소득 › 이자소득"],
+    ["금융수입", "배당", "💵 금융소득 › 배당소득"],
+    ["보험금", "", "💰 기타소득 › 보험수익"],
+    ["장학금", "", "💰 기타소득 › 잡이익"],
+    ["부동산", "", "💰 기타소득 › 잡이익"],
+    ["중고거래", "", "💰 기타소득 › 잡이익"],
+    ["SNS", "", "💰 기타소득 › 블로그 수입"],
+    ["앱테크", "", "💵 금융소득 › 캐시백"],
+    ["기타수입", "", "💰 기타소득 › 잡이익"],
+    ["기타수입", "환불", "💰 기타소득 › 결제 취소"],
+    ["연말정산", "", "👷 근로소득 › 연말정산환급금"],
+  ];
+  const head = "날짜\t시간\t타입\t대분류\t소분류\t내용\t금액\t화폐\t결제수단\t메모";
+  const rows = parseTable(parseDelimited([head, ...cases.map(([c, sub]) => row(c, sub))].join("\n")))!.rows;
+  const map = makeMapper(s, [], []);
+
+  it.each(cases.map((c, i) => [...c, i] as const))("%s %s → %s", (_c, _s, want, i) => {
+    const m = map(rows[i]);
+    expect(m.draft.kind).toBe("수입");
+    expect([m.draft.category, m.draft.subcategory].filter(Boolean).join(" › ")).toBe(want);
+    expect(m.draft.inAccount).toBe("우리은행");
+    // 정해 둔 연결이면 빨간 표시 없음, '그 밖'(기타수입 → 잡이익)만 확인 표시
+    expect(!!m.mismatch.category).toBe(_c === "기타수입" && !_s);
+  });
+
+  it("더치페이는 −지출로, 대분류는 직접 고르게 빨간 줄", () => {
+    const [r] = parseTable(parseDelimited([head, row("더치페이", "", "25000")].join("\n")))!.rows;
+    const m = map(r);
+    expect(m.draft).toMatchObject({ kind: "지출", amount: -25000, outAccount: "우리은행", category: undefined });
+    expect(m.draft.inAccount).toBeUndefined();
+    expect(m.needsCategory).toBe(true);
+    expect(m.mismatch.category).toContain("더치페이");
+  });
+
+  it("더치페이도 분류 규칙을 만들어 두면 그 지출 분류로", () => {
+    const [r] = parseTable(parseDelimited([head, row("더치페이", "", "25000")].join("\n")))!.rows;
+    const m = makeMapper(s, [], [{ type: "분류", source: "더치페이", category: "🍽️ 식비", subcategory: "외식비" }])(r);
+    expect(m.draft).toMatchObject({ kind: "지출", amount: -25000, category: "🍽️ 식비", subcategory: "외식비" });
+    expect(m.how).toBe("규칙");
+  });
+});
