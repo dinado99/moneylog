@@ -23,6 +23,7 @@ import {
   type EditCategory,
 } from "@/lib/settings-edit";
 import { saveAccountList, saveCategoryList } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import type { Category, MoneyRecord, SheetSettings } from "@/lib/types";
 import { Sheet } from "./sheet";
 import { Button, Segmented, TextInput } from "./ui";
@@ -168,6 +169,7 @@ function CategoryForm({
     setError(null);
     try {
       await saveCategoryList(conn, kind, fromEditCategories(list), categoryRenames(list));
+      toast("시트에 저장했어요");
       onDone();
     } catch (e) {
       setError(errorText(e));
@@ -365,6 +367,7 @@ function AccountForm({
     setError(null);
     try {
       await saveAccountList(conn, fromEditAccounts(list), accountRenames(list));
+      toast("시트에 저장했어요");
       onDone();
     } catch (e) {
       setError(errorText(e));

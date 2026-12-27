@@ -29,7 +29,7 @@ export function TabBar() {
                 href={href}
                 className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-[15px] ${active ? "text-ink lg:bg-surface-2" : "text-ink-3 lg:hover:bg-surface-2 lg:hover:text-ink-2"}`}
               >
-                <Icon size={22} strokeWidth={active ? 2.2 : 1.8} />
+                <Icon key={String(active)} size={22} strokeWidth={active ? 2.2 : 1.8} className={`transition-colors ${active ? "animate-tab-pop" : ""}`} />
                 {label}
               </Link>
             </li>

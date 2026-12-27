@@ -61,6 +61,15 @@
 
 `Card`, `PageHeader`, `BackHeader`, `Button`, `Segmented`, `TextInput`, `LoadError`, `Sheet`
 
+## 움직임
+
+- 짧고 가볍게(0.15~0.5초), 위로 살짝 떠오르기·커지기·미끄러지기만. 튕기거나 번쩍이는 효과는 쓰지 않는다.
+- 카드·날짜 묶음: 차례로 떠오르기(`animate-rise`, `--i` 순번). 숫자 합계: `CountUp`으로 굴러가듯 바뀜.
+- 도넛은 시계 방향으로 그려지고, 막대는 아래에서 자란다(`animate-grow`). 세그먼트는 흰 바탕이 미끄러져 옮겨 간다.
+- 시트는 올라오고 내려가며 닫힌다. 저장하면 아래에 "저장했어요" 알림(`toast`).
+- 누르면 살짝 눌림(`press`, 버튼 기본). 탭 아이콘은 고를 때 톡 커진다.
+- 휴대폰 설정에서 '동작 줄이기'를 켜면 전부 끈다.
+
 ## 아이콘
 
 - 앱 아이콘·파비콘: Fluent Emoji 3D 지갑(👛), 배경 #fde8f0. `src/app/icon.png`, `src/app/apple-icon.png`, `public/icon-192.png`, `public/icon-512.png`.

@@ -114,11 +114,11 @@
   }
 }
 
-.animate-sheet {
-  animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+@utility animate-sheet {
+  animation: sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.animate-fade {
+@utility animate-fade {
   animation: fade-in 0.2s ease-out;
 }
 
@@ -126,6 +126,110 @@
   from {
     opacity: 0;
     transform: scale(0.97) translateY(8px);
+  }
+}
+
+/* ── 움직임: 짧고 가볍게 (0.15~0.5초), 위로 살짝 떠오르기·커지기만 ── */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes tab-pop {
+  40% {
+    transform: scale(1.18) translateY(-1px);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.96);
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+/* 목록·카드가 차례로 떠오르기. style={{ "--i": 순번 }} */
+@utility animate-rise {
+  animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+}
+
+@utility animate-sheet-out {
+  animation: sheet-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@utility animate-fade-out {
+  animation: fade-out 0.22s ease-in forwards;
+}
+
+@utility animate-pop-out {
+  animation: pop-out 0.16s ease-in forwards;
+}
+
+/* 막대가 아래에서 자라기 (svg rect) */
+@utility animate-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: grow-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+@utility animate-tab-pop {
+  animation: tab-pop 0.32s ease-out;
+}
+
+/* 누르면 살짝 눌리는 느낌 */
+@utility press {
+  transition:
+    transform 0.12s ease-out,
+    background-color 0.15s;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Import, Plus } from "lucide-react";
 import { useConnection } from "@/lib/connection";
@@ -26,6 +26,7 @@ import { MonthSwitcher } from "../month-switcher";
 import { RecordRow } from "../record-row";
 import { RecordSheet } from "../record-sheet";
 import { SyncBadge, SyncError } from "../sync-badge";
+import { CountUp } from "../motion";
 import { LoadError, PageHeader } from "../ui";
 
 export function RecordsScreen() {
@@ -111,13 +112,13 @@ export function RecordsScreen() {
                 <div>
                   <p className="text-[12px] text-ink-3">수입</p>
                   <p className="num mt-1 text-[16px] font-bold text-income">
-                    {formatNumber(income)}
+                    <CountUp value={income} />
                   </p>
                 </div>
                 <div className="border-x border-line">
                   <p className="text-[12px] text-ink-3">지출</p>
                   <p className="num mt-1 text-[16px] font-bold">
-                    {formatNumber(expense)}
+                    <CountUp value={expense} />
                   </p>
                 </div>
                 <div>
@@ -125,7 +126,7 @@ export function RecordsScreen() {
                   <p
                     className={`num mt-1 text-[16px] font-bold ${income - expense < 0 ? "text-danger" : ""}`}
                   >
-                    {formatNumber(income - expense)}
+                    <CountUp value={income - expense} />
                   </p>
                 </div>
               </div>
@@ -209,15 +210,16 @@ export function RecordsScreen() {
                   </Link>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {groups.map(([date, items]) => {
+                <div key={`${month}|${names ? [...names].join(",") : ""}`} className="space-y-3">
+                  {groups.map(([date, items], gi) => {
                     const spent = items
                       .filter((r) => r.kind === "지출")
                       .reduce((n, r) => n + r.amount, 0);
                     return (
                       <section
                         key={date}
-                        className="mx-4 rounded-3xl bg-surface py-2"
+                        className="animate-rise mx-4 rounded-3xl bg-surface py-2"
+                        style={{ "--i": gi } as CSSProperties}
                       >
                         <div className="flex items-center justify-between px-5 pt-2 pb-1 text-[13px] text-ink-3">
                           <span className="font-medium text-ink-2">
@@ -249,9 +251,9 @@ export function RecordsScreen() {
       <button
         aria-label="입력"
         onClick={() => setEditing("new")}
-        className="fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+76px)] lg:right-10 lg:bottom-10 z-20 grid size-14 place-items-center rounded-full bg-ink text-surface shadow-lg shadow-black/15 active:scale-95"
+        className="group fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-20 grid size-14 animate-[pop-in_0.35s_0.15s_cubic-bezier(0.2,0.8,0.2,1)_both] place-items-center rounded-full bg-ink text-surface shadow-lg shadow-black/15 transition-transform hover:scale-105 active:scale-90 lg:right-10 lg:bottom-10"
       >
-        <Plus size={26} />
+        <Plus size={26} className="transition-transform duration-300 group-active:rotate-90" />
       </button>
 
       <RecordSheet
@@ -288,7 +290,7 @@ function FilterChip({
   return (
     <button
       onClick={onClick}
-      className={`shrink-0 rounded-full px-3 whitespace-nowrap transition ${small ? "h-7 text-[13px]" : "h-8 text-[14px]"} ${
+      className={`press shrink-0 rounded-full px-3 whitespace-nowrap transition ${small ? "h-7 text-[13px]" : "h-8 text-[14px]"} ${
         active ? "bg-ink text-surface" : "bg-surface text-ink-2"
       }`}
     >

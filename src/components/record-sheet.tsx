@@ -5,6 +5,7 @@ import { formatNumber, splitEmoji, todayString } from "@/lib/format";
 import { CURRENCIES, costRate, fxLedger, useRates } from "@/lib/fx";
 import { SheetError } from "@/lib/sheet";
 import { useData } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import type { Kind, RecordDraft, SheetSettings } from "@/lib/types";
 import { Sheet } from "./sheet";
 import { Button, Segmented } from "./ui";
@@ -23,6 +24,8 @@ interface Props {
   onSave: (d: RecordDraft) => Promise<void>;
   onDelete?: () => Promise<void>;
   saveLabel?: string;
+  /** 저장 뒤 알림 (시트에 바로 저장하지 않는 곳은 false) */
+  notify?: boolean;
 }
 
 export function RecordSheet(props: Props) {
@@ -40,6 +43,7 @@ function RecordForm({
   onSave,
   onDelete,
   saveLabel = "저장",
+  notify = true,
 }: Props) {
   const [d, setD] = useState<RecordDraft>(
     () =>
@@ -116,12 +120,13 @@ function RecordForm({
     (!needsCategory || !!d.category);
   const negative = d.amount < 0 || (d.amount === 0 && minus);
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, done: string) {
     setBusy(true);
     setError(null);
     try {
       await action();
       onClose();
+      if (notify) toast(done);
     } catch (e) {
       console.error(e);
       // 시트가 알려 준 이유(비밀번호 틀림, 스크립트 예전 버전, 칸이 꽉 참 등)를 그대로 보여 준다
@@ -419,7 +424,7 @@ function RecordForm({
           <Button
             variant="danger"
             disabled={busy}
-            onClick={() => run(onDelete)}
+            onClick={() => run(onDelete, "지웠어요")}
           >
             삭제
           </Button>
@@ -447,6 +452,7 @@ function RecordForm({
                 inAccount: d.kind === "지출" ? undefined : d.inAccount,
                 outAccount: d.kind === "수입" ? undefined : d.outAccount,
               }),
+              initial ? "고쳤어요" : "저장했어요",
             )
           }
         >

@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`mx-4 rounded-3xl bg-surface ${className}`}>{children}</section>;
+  return <section className={`animate-rise mx-4 rounded-3xl bg-surface ${className}`}>{children}</section>;
 }
 
 export function PageHeader({ title, right }: { title?: ReactNode; right?: ReactNode }) {
@@ -28,7 +28,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`h-13 rounded-2xl px-5 text-[16px] font-semibold transition active:scale-[0.98] disabled:opacity-40 ${styles} ${className}`}
+      className={`h-13 rounded-2xl px-5 text-[16px] font-semibold transition active:scale-[0.97] active:brightness-95 disabled:opacity-40 disabled:active:scale-100 ${styles} ${className}`}
     />
   );
 }
@@ -42,15 +42,23 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  const i = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
   return (
-    <div className="flex rounded-xl bg-surface-2 p-1">
+    <div className="relative flex rounded-xl bg-surface-2 p-1">
+      {/* 고른 칸 뒤의 흰 바탕이 미끄러지듯 옮겨 간다 */}
+      <span
+        aria-hidden
+        className="absolute top-1 bottom-1 left-1 rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${i * 100}%)` }}
+      />
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`h-8 flex-1 rounded-lg text-[14px] font-medium transition ${
-            value === o.value ? "bg-surface text-ink shadow-sm" : "text-ink-3"
-          }`}
+          className={`relative h-8 flex-1 rounded-lg text-[14px] font-medium transition-colors ${value === o.value ? "text-ink" : "text-ink-3"}`}
         >
           {o.label}
         </button>

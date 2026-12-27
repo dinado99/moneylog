@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { setRecordFilter } from "@/lib/record-filter";
@@ -32,6 +32,7 @@ import {
 } from "@/lib/fx";
 import { SheetError } from "@/lib/sheet";
 import { saveMemo, useData } from "@/lib/store";
+import { CountUp } from "../motion";
 import { Sheet } from "../sheet";
 import { SyncBadge, SyncError } from "../sync-badge";
 import { Button, Card, PageHeader, Segmented } from "../ui";
@@ -126,19 +127,19 @@ export function AssetsScreen() {
         <div>
           <p className="text-[12px] text-ink-3">자산</p>
           <p className="num mt-1 text-[15px] font-bold text-income">
-            {formatNumber(r.nw.assets)}
+            <CountUp value={r.nw.assets} />
           </p>
         </div>
         <div className="border-x border-line">
           <p className="text-[12px] text-ink-3">부채</p>
           <p className="num mt-1 text-[15px] font-bold text-danger">
-            {formatNumber(r.nw.debts)}
+            <CountUp value={r.nw.debts} />
           </p>
         </div>
         <div>
           <p className="text-[12px] text-ink-3">순자산</p>
           <p className="num mt-1 text-[15px] font-bold">
-            {formatNumber(r.nw.net)}
+            <CountUp value={r.nw.net} />
           </p>
         </div>
       </div>
@@ -167,13 +168,14 @@ export function AssetsScreen() {
       {view === "list" ? (
         <>
           <div className="pc-cols space-y-3">
-            {ordered.map(([cat, list]) => {
+            {ordered.map(([cat, list], ci) => {
               const debt = list[0].kind === "부채";
               const sum = list.reduce((n, a) => n + a.balance, 0);
               return (
                 <section
                   key={cat}
-                  className="mx-4 overflow-hidden rounded-3xl bg-surface"
+                  className="animate-rise mx-4 overflow-hidden rounded-3xl bg-surface"
+                  style={{ "--i": ci } as CSSProperties}
                 >
                   <div className="flex items-center gap-2 px-5 pt-4 pb-2">
                     <span className="flex-1 text-[15px] font-semibold">

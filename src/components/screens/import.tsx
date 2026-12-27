@@ -28,6 +28,7 @@ import {
   type Mapped,
   type Rule,
 } from "@/lib/import/to-sheet";
+import { toast } from "@/lib/toast";
 import { SheetError } from "@/lib/sheet";
 import { saveImport, useData } from "@/lib/store";
 import type { AssetRow } from "@/lib/import/assets";
@@ -245,6 +246,7 @@ export function ImportScreen() {
       setItems(null);
       setAssets(null);
       setChoices({});
+      toast(selectedDrafts.length ? `${selectedDrafts.length}건 시트에 저장했어요` : "시트에 저장했어요");
       router.push("/");
     } catch (e) {
       setError(
@@ -638,6 +640,7 @@ export function ImportScreen() {
         settings={settings}
         initial={editingItem?.draft}
         saveLabel="수정"
+        notify={false}
         onClose={() => setEditing(null)}
         onSave={async (d) => {
           const it = editingItem!;

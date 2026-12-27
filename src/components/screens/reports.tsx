@@ -10,6 +10,7 @@ import type { MoneyRecord, SheetSettings } from "@/lib/types";
 import { useMonth } from "../app-shell";
 import { Donut } from "../donut";
 import { MonthSwitcher } from "../month-switcher";
+import { CountUp } from "../motion";
 import { SyncBadge } from "../sync-badge";
 import { Card, PageHeader, Segmented } from "../ui";
 
@@ -75,11 +76,11 @@ function Delta({ now, before, good = "down", plain = false }: { now: number; bef
   );
 }
 
-function Kpi({ label, value, tone = "", sub }: { label: string; value: string; tone?: string; sub?: React.ReactNode }) {
+function Kpi({ label, value, tone = "", sub }: { label: string; value: string | number; tone?: string; sub?: React.ReactNode }) {
   return (
     <div className="rounded-2xl bg-surface-2/60 px-4 py-3">
       <p className="text-[12px] text-ink-3">{label}</p>
-      <p className={`num mt-0.5 text-[18px] font-bold ${tone}`}>{value}</p>
+      <p className={`num mt-0.5 text-[18px] font-bold ${tone}`}>{typeof value === "number" ? <CountUp value={value} /> : value}</p>
       {sub && <p className="num mt-0.5 text-[12px]">{sub}</p>}
     </div>
   );
@@ -176,9 +177,9 @@ function MonthReport({ month, records, settings }: { month: string; records: Mon
       <Card>
         <Title note="전월 대비">수입·지출 요약</Title>
         <div className="grid grid-cols-2 gap-2 px-4 pb-4">
-          <Kpi label="총수입" value={formatNumber(r.income)} tone="text-income" sub={<Delta now={r.income} before={r.pIncome} good="up" />} />
-          <Kpi label="총지출" value={formatNumber(r.expense)} sub={<Delta now={r.expense} before={r.pExpense} />} />
-          <Kpi label="순수입" value={formatNumber(net)} tone={net < 0 ? "text-danger" : ""} sub={<Delta now={net} before={r.pIncome - r.pExpense} good="up" />} />
+          <Kpi label="총수입" value={r.income} tone="text-income" sub={<Delta now={r.income} before={r.pIncome} good="up" />} />
+          <Kpi label="총지출" value={r.expense} sub={<Delta now={r.expense} before={r.pExpense} />} />
+          <Kpi label="순수입" value={net} tone={net < 0 ? "text-danger" : ""} sub={<Delta now={net} before={r.pIncome - r.pExpense} good="up" />} />
           <Kpi label="수입 대비 지출" value={r.income ? pct(r.expense / r.income) : "–"} sub={<span className="text-ink-3">{r.pIncome ? `지난달 ${pct(r.pExpense / r.pIncome)}` : " "}</span>} />
         </div>
       </Card>
@@ -257,9 +258,9 @@ function MonthReport({ month, records, settings }: { month: string; records: Mon
       <Card className="mt-3 pb-4">
         <Title note={`${Number(month.slice(5))}월 말 · 전월 대비`}>자산·부채·순자산</Title>
         <div className="grid grid-cols-2 gap-2 px-4">
-          <Kpi label="자산" value={formatNumber(r.nw.assets)} tone="text-income" sub={<Delta now={r.nw.assets} before={r.pNw.assets} good="up" />} />
-          <Kpi label="부채" value={formatNumber(r.nw.debts)} tone="text-danger" sub={<Delta now={r.nw.debts} before={r.pNw.debts} />} />
-          <Kpi label="순자산" value={formatNumber(r.nw.net)} sub={<Delta now={r.nw.net} before={r.pNw.net} good="up" />} />
+          <Kpi label="자산" value={r.nw.assets} tone="text-income" sub={<Delta now={r.nw.assets} before={r.pNw.assets} good="up" />} />
+          <Kpi label="부채" value={r.nw.debts} tone="text-danger" sub={<Delta now={r.nw.debts} before={r.pNw.debts} />} />
+          <Kpi label="순자산" value={r.nw.net} sub={<Delta now={r.nw.net} before={r.pNw.net} good="up" />} />
           <Kpi label="자기자본비율" value={r.nw.assets ? pct(r.nw.net / r.nw.assets, 1) : "–"} sub={<span className="text-ink-3">순자산 ÷ 자산</span>} />
         </div>
         <GroupTable cur={r.curBal} prev={r.prevBal} />
@@ -345,7 +346,7 @@ function YearReport({ year, records, settings }: { year: number; records: MoneyR
     <>
       <Card>
         <Title note={sel ? `${label(sel.month)} 수입 ${formatNumber(sel.income)} · 지출 ${formatNumber(sel.expense)}` : "막대를 눌러 보기"}>연간 수입·지출 한눈에</Title>
-        <svg viewBox={`0 0 340 ${H + 18}`} className="w-full px-3" role="img" aria-label={`${year}년 월별 수입 지출`}>
+        <svg key={year} viewBox={`0 0 340 ${H + 18}`} className="w-full px-3" role="img" aria-label={`${year}년 월별 수입 지출`}>
           <line x1="0" x2="340" y1={H} y2={H} stroke="var(--line)" />
           {r.per.map((p, i) => {
             const x = 6 + i * 28;
@@ -354,8 +355,8 @@ function YearReport({ year, records, settings }: { year: number; records: MoneyR
             return (
               <g key={p.month} opacity={active !== null && active !== i ? 0.35 : 1} onClick={() => setActive(active === i ? null : i)} className="cursor-pointer">
                 <rect x={x - 2} y="0" width="28" height={H + 18} fill="transparent" />
-                {p.income > 0 && <rect x={x} y={H - hi} width="10" height={hi} rx="2" fill="var(--series-1)" />}
-                {p.expense > 0 && <rect x={x + 12} y={H - he} width="10" height={he} rx="2" fill="var(--series-2)" />}
+                {p.income > 0 && <rect x={x} y={H - hi} width="10" height={hi} rx="2" fill="var(--series-1)" className="animate-grow" style={{ "--i": i } as React.CSSProperties} />}
+                {p.expense > 0 && <rect x={x + 12} y={H - he} width="10" height={he} rx="2" fill="var(--series-2)" className="animate-grow" style={{ "--i": i } as React.CSSProperties} />}
                 <text x={x + 11} y={H + 13} fontSize="9" textAnchor="middle" fill="var(--ink-3)">
                   {Number(p.month.slice(5))}
                 </text>
@@ -378,9 +379,9 @@ function YearReport({ year, records, settings }: { year: number; records: MoneyR
       <Card className="mt-3">
         <Title note={`${label(months[0])}~${label(months[11])}`}>연간 수입·지출 요약</Title>
         <div className="grid grid-cols-2 gap-2 px-4 pb-4">
-          <Kpi label="연간 총수입" value={formatNumber(r.income)} tone="text-income" sub={<span className="text-ink-3">월평균 {shortWon(r.income / r.used)}</span>} />
-          <Kpi label="연간 총지출" value={formatNumber(r.expense)} sub={<span className="text-ink-3">월평균 {shortWon(r.expense / r.used)}</span>} />
-          <Kpi label="연간 순수입" value={formatNumber(r.income - r.expense)} tone={r.income - r.expense < 0 ? "text-danger" : ""} />
+          <Kpi label="연간 총수입" value={r.income} tone="text-income" sub={<span className="text-ink-3">월평균 {shortWon(r.income / r.used)}</span>} />
+          <Kpi label="연간 총지출" value={r.expense} sub={<span className="text-ink-3">월평균 {shortWon(r.expense / r.used)}</span>} />
+          <Kpi label="연간 순수입" value={r.income - r.expense} tone={r.income - r.expense < 0 ? "text-danger" : ""} />
           <Kpi label="수입 대비 지출" value={r.income ? pct(r.expense / r.income) : "–"} sub={<span className="text-ink-3">고정지출 {r.expense ? pct(r.fixedExp / r.expense) : "–"}</span>} />
         </div>
       </Card>

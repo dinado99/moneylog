@@ -10,6 +10,7 @@ import type { MoneyRecord } from "@/lib/types";
 import { useMonth } from "../app-shell";
 import { MonthSwitcher } from "../month-switcher";
 import { RecordRow } from "../record-row";
+import { CountUp } from "../motion";
 import { RecordSheet } from "../record-sheet";
 import { SyncBadge } from "../sync-badge";
 import { Card, PageHeader } from "../ui";
@@ -73,13 +74,13 @@ export function CalendarScreen() {
             <div>
               <p className="text-[12px] text-ink-3">총수입</p>
               <p className="num mt-1 text-[16px] font-bold text-income">
-                {formatNumber(income)}
+                <CountUp value={income} />
               </p>
             </div>
             <div className="border-x border-line">
               <p className="text-[12px] text-ink-3">총지출</p>
               <p className="num mt-1 text-[16px] font-bold">
-                {formatNumber(expense)}
+                <CountUp value={expense} />
               </p>
             </div>
             <div>
@@ -87,7 +88,7 @@ export function CalendarScreen() {
               <p
                 className={`num mt-1 text-[16px] font-bold ${income - expense < 0 ? "text-danger" : ""}`}
               >
-                {formatNumber(income - expense)}
+                <CountUp value={income - expense} />
               </p>
             </div>
           </div>
